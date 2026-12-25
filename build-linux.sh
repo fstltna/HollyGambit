@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compile HollyGambit for Linux. Usage: ./build-linux.sh [amd64|arm64]
+# Compile HollyGambit for the snap. Usage: ./build-linux.sh [amd64|arm64]
 # Set HOLLYWOOD if Hollywood is not at ../Hollywood
 set -e
 cd "$(dirname "$0")"
@@ -13,4 +13,4 @@ esac
 mkdir -p prebuilt
 "$HW" HollyGambit.hws -compile "prebuilt/HollyGambit-$ARCH" -exetype "$TYPE"
 chmod +x "prebuilt/HollyGambit-$ARCH"
-echo "Built prebuilt/HollyGambit-$ARCH"
+echo "Built prebuilt/HollyGambit-$ARCH. Now run: snapcraft"

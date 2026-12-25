@@ -1,0 +1,3 @@
+*.snap
+prebuilt/
+__pycache__/

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=HollyGambit
+GenericName=Chess Game
+Comment=Chess with animated duels
+Exec=hollygambit
+Icon=${SNAP}/meta/gui/hollygambit.png
+Terminal=false
+Categories=Game;BoardGame;
+Keywords=chess;battle;board;strategy;duel;

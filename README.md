@@ -2,7 +2,9 @@
 
 Chess with animated duels, written in [Hollywood](https://www.hollywood-mal.com/).
 
-![HollyGambit](screenshot.png)
+![HollyGambit](hollygambit-banner.png)
+
+![A game in progress](screenshot.png)
 
 The brass clockwork folk of the Sunforge meet the woodland spirits of the Moonwood. The rules are those of normal chess, including castling, en passant, promotion and all the usual draws, but every capture is fought out on the board.
 
@@ -39,7 +41,17 @@ Hollywood HollyGambit.hws
 Hollywood HollyGambit.hws -compile HollyGambit -exetype <platform>
 ```
 
-`build-linux.sh` compiles for Linux and expects Hollywood at `../Hollywood` unless `HOLLYWOOD` is set.
+## Building the snap
+
+Hollywood can't run inside the snap build, so compile the game first and let snapcraft pack the result:
+
+```
+./build-linux.sh
+snapcraft
+sudo snap install --dangerous ./hollygambit_*_amd64.snap
+```
+
+Set `HOLLYWOOD=/path/to/Hollywood` if Hollywood is not at `../Hollywood`.
 
 ## Changing the art and sounds
 
@@ -50,6 +62,8 @@ pip install cairocffi numpy
 python3 tools/make_art.py
 python3 tools/make_sounds.py
 ```
+
+`tools/make_store_art.py` draws the banner and the snap icon. It needs the Cinzel Decorative font.
 
 ## License
 
