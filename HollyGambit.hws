@@ -1,0 +1,2276 @@
+/*
+**  HollyGambit - animated battle chess for Hollywood
+**
+**  The brass clockwork folk of the Sunforge meet the woodland spirits
+**  of the Moonwood.  Normal chess rules, but every capture is a duel.
+**
+**  Run:      Hollywood HollyGambit.hws
+**  Compile:  Hollywood HollyGambit.hws -compile HollyGambit -exetype <platform>
+**
+**  The pictures and sounds are made by tools/make_art.py and
+**  tools/make_sounds.py; they are linked into the compiled program.
+*/
+
+@VERSION 7,0
+@APPTITLE "HollyGambit"
+@APPVERSION "$VER: HollyGambit 1.0 (24.12.26)"
+@APPAUTHOR "Marisa Giancarla"
+@APPDESCRIPTION "Chess with animated duels"
+@APPIDENTIFIER "club.gameplayer.hollygambit"
+
+@DISPLAY {Title = "HollyGambit", Width = 1024, Height = 768, Sizeable = True, ScaleMode = #SCALEMODE_AUTO, FitScale = True, SmoothScale = True}
+
+@BRUSH 1, "gfx/back.png"
+@BRUSH 2, "gfx/marks.png", {LoadAlpha = True}
+@BRUSH 3, "gfx/fx.png", {LoadAlpha = True}
+@BRUSH 4, "gfx/ring.png", {LoadAlpha = True}
+@BRUSH 5, "gfx/mini.png", {LoadAlpha = True}
+
+; fighters: 10 + army * 12 + (kind - 1) * 2, plus 1 when facing left
+@BRUSH 10, "gfx/sun_pawn_r.png", {LoadAlpha = True}
+@BRUSH 11, "gfx/sun_pawn_l.png", {LoadAlpha = True}
+@BRUSH 12, "gfx/sun_knight_r.png", {LoadAlpha = True}
+@BRUSH 13, "gfx/sun_knight_l.png", {LoadAlpha = True}
+@BRUSH 14, "gfx/sun_bishop_r.png", {LoadAlpha = True}
+@BRUSH 15, "gfx/sun_bishop_l.png", {LoadAlpha = True}
+@BRUSH 16, "gfx/sun_rook_r.png", {LoadAlpha = True}
+@BRUSH 17, "gfx/sun_rook_l.png", {LoadAlpha = True}
+@BRUSH 18, "gfx/sun_queen_r.png", {LoadAlpha = True}
+@BRUSH 19, "gfx/sun_queen_l.png", {LoadAlpha = True}
+@BRUSH 20, "gfx/sun_king_r.png", {LoadAlpha = True}
+@BRUSH 21, "gfx/sun_king_l.png", {LoadAlpha = True}
+@BRUSH 22, "gfx/moon_pawn_r.png", {LoadAlpha = True}
+@BRUSH 23, "gfx/moon_pawn_l.png", {LoadAlpha = True}
+@BRUSH 24, "gfx/moon_knight_r.png", {LoadAlpha = True}
+@BRUSH 25, "gfx/moon_knight_l.png", {LoadAlpha = True}
+@BRUSH 26, "gfx/moon_bishop_r.png", {LoadAlpha = True}
+@BRUSH 27, "gfx/moon_bishop_l.png", {LoadAlpha = True}
+@BRUSH 28, "gfx/moon_rook_r.png", {LoadAlpha = True}
+@BRUSH 29, "gfx/moon_rook_l.png", {LoadAlpha = True}
+@BRUSH 30, "gfx/moon_queen_r.png", {LoadAlpha = True}
+@BRUSH 31, "gfx/moon_queen_l.png", {LoadAlpha = True}
+@BRUSH 32, "gfx/moon_king_r.png", {LoadAlpha = True}
+@BRUSH 33, "gfx/moon_king_l.png", {LoadAlpha = True}
+
+@SAMPLE 1, "sfx/step.wav"
+@SAMPLE 2, "sfx/clash.wav"
+@SAMPLE 3, "sfx/jab.wav"
+@SAMPLE 4, "sfx/leap.wav"
+@SAMPLE 5, "sfx/beam.wav"
+@SAMPLE 6, "sfx/storm.wav"
+@SAMPLE 7, "sfx/slam.wav"
+@SAMPLE 8, "sfx/whack.wav"
+@SAMPLE 9, "sfx/gears.wav"
+@SAMPLE 10, "sfx/leaves.wav"
+@SAMPLE 11, "sfx/place.wav"
+@SAMPLE 12, "sfx/click.wav"
+@SAMPLE 13, "sfx/check.wav"
+@SAMPLE 14, "sfx/star.wav"
+@SAMPLE 15, "sfx/win.wav"
+@SAMPLE 16, "sfx/draw.wav"
+
+; ---------------------------------------------------------------- settings
+Const #BOARDX = 28
+Const #BOARDY = 150
+Const #SQW = 88
+Const #SQH = 66
+Const #FOOT = 52            ; where a fighter stands inside its square
+Const #CELLW = 144          ; size of one sprite cell and its foot position
+Const #CELLH = 128
+Const #CELLFX = 72
+Const #CELLFY = 114
+Const #FRAMEMS = 40         ; 25 frames per second
+Const #MAXPARTS = 110
+
+; piece kinds; Moonwood pieces are stored as the kind plus 6
+Const #PAWN = 1
+Const #KNIGHT = 2
+Const #BISHOP = 3
+Const #ROOK = 4
+Const #QUEEN = 5
+Const #KING = 6
+Const #OFFBOARD = 99
+
+; special moves
+Const #MVNORMAL = 0
+Const #MVDOUBLE = 1
+Const #MVPASSANT = 2
+Const #MVSHORT = 3
+Const #MVLONG = 4
+
+; what the game is doing
+Const #STPLAY = 0
+Const #STSETUP = 1
+Const #STPROMO = 2
+Const #STHELP = 3
+Const #STOVER = 4
+
+; sprite rows
+Const #ROWIDLE = 0
+Const #ROWWALK = 1
+Const #ROWATTACK = 2
+Const #ROWFALL = 3
+
+; particles, as rows of fx.png
+Const #FXGEAR = 0
+Const #FXSPRING = 1
+Const #FXSPARK = 2
+Const #FXPUFF = 3
+Const #FXLEAF = 4
+Const #FXPETAL = 5
+Const #FXMOTH = 6
+Const #FXBOLT = 7
+Const #FXORB = 8
+Const #FXSTAR = 9
+Const #FXBEAMSUN = 10
+Const #FXBEAMMOON = 11
+
+Const #SNSTEP = 1
+Const #SNCLASH = 2
+Const #SNJAB = 3
+Const #SNLEAP = 4
+Const #SNBEAM = 5
+Const #SNSTORM = 6
+Const #SNSLAM = 7
+Const #SNWHACK = 8
+Const #SNGEARS = 9
+Const #SNLEAVES = 10
+Const #SNPLACE = 11
+Const #SNCLICK = 12
+Const #SNCHECK = 13
+Const #SNSTAR = 14
+Const #SNWIN = 15
+Const #SNDRAW = 16
+
+Const #COLGOLD = $F2C25B
+Const #COLTEXT = $F4EBDD
+Const #COLSOFT = $A79FC4
+Const #COLSUN = $FFB347
+Const #COLMOON = $7FE3CF
+Const #COLBUTTON = $3A3262
+Const #COLACTIVE = $B8612A
+Const #COLDIALOG = $2A2347
+Const #COLLINE = $D9A441
+
+; button numbers
+Const #BTNEW = 1
+Const #BTUNDO = 2
+Const #BTHINT = 3
+Const #BTFLIP = 4
+Const #BTBATTLE = 5
+Const #BTSOUND = 6
+Const #BTHELP = 7
+Const #BTCLOSE = 8
+Const #BTSTART = 9
+Const #BTMODE = 20          ; plus 0 to 2
+Const #BTSIDE = 30          ; plus 0 to 1
+Const #BTLEVEL = 40         ; plus 0 to 3
+Const #BTPROMO = 50         ; plus piece kind
+
+armynames = {"Sunforge", "Moonwood"}
+fighters = {"", "Tinder", "Spurgear", "Lamplighter", "Old Boiler", "Dynamo Queen", "Keymaster King", "Acorn Scout", "Briarmane", "Sporecaller", "Old Stump", "Moth Queen", "Antler King"}
+kindnames = {"", "Pawn", "Knight", "Bishop", "Rook", "Queen", "King"}
+deeds = {"", "pokes", "pounces on", "dazzles", "flattens", "overwhelms", "launches"}
+letters = {"", "", "N", "B", "R", "Q", "K"}
+levelnames = {"Easy", "Medium", "Hard", "Expert"}
+battlenames = {"Off", "Quick", "Full"}
+
+; saved between sessions; LoadPrefs() overwrites these defaults
+prefs = {mode = 0, human = 0, level = 1, battles = 2, sound = True}
+
+; ================================================================ chess rules
+;
+; The board is a 10 x 12 mailbox: square = 21 + file + rank * 10, and
+; everything outside the 64 squares holds #OFFBOARD.  Side 0 is Sunforge
+; (White, moves first) and side 1 is Moonwood (Black).
+
+b = {}
+side = 0
+castle = 15                 ; 1 + 2: Sunforge short/long, 4 + 8: Moonwood
+passant = 0                 ; square behind a pawn that just moved two
+half = 0                    ; moves since the last capture or pawn move
+hp = 0                      ; number of moves on the undo stack
+score = 0                   ; material and placement, good for Sunforge
+heavy = 0                   ; value of all pieces except pawns and kings
+kingat = {0, 0}
+
+; undo stack
+uf = {}
+ut = {}
+umoved = {}
+ucap = {}
+uflag = {}
+ucastle = {}
+upassant = {}
+uhalf = {}
+uscore = {}
+uheavy = {}
+
+; move stack: from, to, promotion, flag, ordering value
+mf = {}
+mt = {}
+mp = {}
+mg = {}
+ms = {}
+
+; legal moves of the position on screen
+lf = {}
+lt = {}
+lp = {}
+lg = {}
+lnum = 0
+
+san = {}                    ; the game in chess notation
+poskeys = {}                ; fingerprints for the repetition rule
+
+pcol = {}                   ; side of each piece code, -1 for none
+pkind = {}
+value = {0, 100, 320, 330, 500, 950, 20000}
+psq = {}                    ; value of piece code * 120 + square
+pheavy = {}
+squares = {}                ; the 64 real squares
+fileof = {}
+rankof = {}
+middle = {}                 ; how central a square is, 0 to 60
+castlemask = {}             ; castle rights left after touching a square
+fingerprint = {}
+
+knightdirs = {-21, -19, -12, -8, 8, 12, 19, 21}
+kingdirs = {-11, -10, -9, -1, 1, 9, 10, 11}
+diagdirs = {-11, -9, 9, 11}
+linedirs = {-10, -1, 1, 10}
+
+; placement bonuses seen from Sunforge's side, rank 8 first
+placepawn = {0,0,0,0,0,0,0,0, 50,50,50,50,50,50,50,50, 12,14,20,30,30,20,14,12, 6,6,12,26,26,12,6,6, 0,2,8,24,24,2,2,0, 5,-3,-6,2,2,-8,-3,5, 5,10,10,-22,-22,12,12,5, 0,0,0,0,0,0,0,0}
+placeknight = {-50,-40,-30,-30,-30,-30,-40,-50, -40,-20,0,0,0,0,-20,-40, -30,0,12,15,15,12,0,-30, -30,5,15,20,20,15,5,-30, -30,0,15,20,20,15,0,-30, -30,5,12,14,14,12,5,-30, -40,-20,0,5,5,0,-20,-40, -50,-36,-30,-30,-30,-30,-36,-50}
+placebishop = {-20,-10,-10,-10,-10,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,10,10,5,0,-10, -10,5,5,10,10,5,5,-10, -10,2,12,10,10,12,2,-10, -10,10,8,8,8,8,10,-10, -10,8,0,4,4,0,8,-10, -20,-10,-12,-10,-10,-12,-10,-20}
+placerook = {0,0,0,0,0,0,0,0, 10,15,15,15,15,15,15,10, -4,0,0,0,0,0,0,-4, -4,0,0,0,0,0,0,-4, -4,0,0,0,0,0,0,-4, -4,0,0,0,0,0,0,-4, -4,0,0,2,2,0,0,-4, -2,0,4,8,8,5,0,-2}
+placequeen = {-20,-10,-10,-5,-5,-10,-10,-20, -10,0,0,0,0,0,0,-10, -10,0,5,5,5,5,0,-10, -5,0,5,5,5,5,0,-5, -5,0,5,5,5,5,0,-5, -10,2,4,4,4,4,0,-10, -10,0,2,3,2,0,0,-10, -20,-10,-10,0,-5,-10,-10,-20}
+placeking = {-30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -30,-40,-40,-50,-50,-40,-40,-30, -20,-30,-30,-40,-40,-30,-30,-20, -12,-20,-24,-26,-26,-24,-20,-12, 14,14,-6,-12,-12,-6,14,14, 18,30,12,-4,0,8,32,20}
+
+Function p_InitRules()
+	pcol[0] = -1
+	pkind[0] = 0
+	pheavy[0] = 0
+	pcol[#OFFBOARD] = -1
+	pkind[#OFFBOARD] = 0
+	For Local k = 1 To 6
+		pcol[k] = 0
+		pcol[k + 6] = 1
+		pkind[k] = k
+		pkind[k + 6] = k
+		pheavy[k] = 0
+		If (k > #PAWN) And (k < #KING) Then pheavy[k] = value[k]
+		pheavy[k + 6] = pheavy[k]
+	Next
+	For Local sq = 0 To 119
+		b[sq] = #OFFBOARD
+		fileof[sq] = -1
+		rankof[sq] = -1
+		castlemask[sq] = 15
+	Next
+	Local places = {placepawn, placeknight, placebishop, placerook, placequeen, placeking}
+	For Local r = 0 To 7
+		For Local f = 0 To 7
+			Local sq = 21 + f + r * 10
+			squares[r * 8 + f] = sq
+			b[sq] = 0
+			fileof[sq] = f
+			rankof[sq] = r
+			middle[sq] = Int(60 - 8.5 * (Abs(f - 3.5) + Abs(r - 3.5)))
+			For Local k = 1 To 6
+				Local place = places[k - 1]
+				psq[k * 120 + sq] = value[k] + place[(7 - r) * 8 + f]
+				psq[(k + 6) * 120 + sq] = -value[k] - place[r * 8 + f]
+				fingerprint[k * 120 + sq] = Rnd(30000) * 30000 + Rnd(30000)
+				fingerprint[(k + 6) * 120 + sq] = Rnd(30000) * 30000 + Rnd(30000)
+			Next
+		Next
+	Next
+	; rights that survive when a king or rook leaves home (or is taken there)
+	castlemask[25] = 12
+	castlemask[28] = 14
+	castlemask[21] = 13
+	castlemask[95] = 3
+	castlemask[98] = 11
+	castlemask[91] = 7
+EndFunction
+
+; The rights in "rights" that are also in "mask" (both 0 to 15)
+Function p_Keep(rights, mask)
+	Local res = 0
+	Local bit = 1
+	For Local i = 0 To 3
+		If (Int(rights / bit) % 2 = 1) And (Int(mask / bit) % 2 = 1) Then res = res + bit
+		bit = bit * 2
+	Next
+	Return(res)
+EndFunction
+
+Function p_HasRight(bit)
+	If Int(castle / bit) % 2 = 1 Then Return(True)
+	Return(False)
+EndFunction
+
+; Work out everything that is derived from the board
+Function p_Recount()
+	score = 0
+	heavy = 0
+	For Local i = 0 To 63
+		Local sq = squares[i]
+		Local pc = b[sq]
+		If pc > 0
+			score = score + psq[pc * 120 + sq]
+			heavy = heavy + pheavy[pc]
+			If pkind[pc] = #KING Then kingat[pcol[pc]] = sq
+		EndIf
+	Next
+EndFunction
+
+Function p_SetupBoard()
+	Local back = {4, 2, 3, 5, 6, 3, 2, 4}
+	For Local i = 0 To 63
+		b[squares[i]] = 0
+	Next
+	For Local f = 0 To 7
+		b[21 + f] = back[f]
+		b[31 + f] = #PAWN
+		b[81 + f] = #PAWN + 6
+		b[91 + f] = back[f] + 6
+	Next
+	side = 0
+	castle = 15
+	passant = 0
+	half = 0
+	hp = 0
+	p_Recount()
+EndFunction
+
+; Is a square attacked by side "by"?
+Function p_Attacked(sq, by)
+	Local add = by * 6
+	Local pawnside = -10 + by * 20
+	If b[sq + pawnside - 1] = #PAWN + add Then Return(True)
+	If b[sq + pawnside + 1] = #PAWN + add Then Return(True)
+	For Local i = 0 To 7
+		If b[sq + knightdirs[i]] = #KNIGHT + add Then Return(True)
+		If b[sq + kingdirs[i]] = #KING + add Then Return(True)
+	Next
+	Local queen = #QUEEN + add
+	Local slider = #BISHOP + add
+	For Local i = 0 To 3
+		Local d = diagdirs[i]
+		Local s = sq + d
+		While b[s] = 0
+			s = s + d
+		Wend
+		Local pc = b[s]
+		If (pc = slider) Or (pc = queen) Then Return(True)
+	Next
+	slider = #ROOK + add
+	For Local i = 0 To 3
+		Local d = linedirs[i]
+		Local s = sq + d
+		While b[s] = 0
+			s = s + d
+		Wend
+		Local pc = b[s]
+		If (pc = slider) Or (pc = queen) Then Return(True)
+	Next
+	Return(False)
+EndFunction
+
+Function p_InCheck(who)
+	Return(p_Attacked(kingat[who], 1 - who))
+EndFunction
+
+; Put a pawn move on the stack, four times when it promotes
+Function p_AddPawn(sp, f, t, flag, gain, quiet)
+	Local r = rankof[t]
+	If (r = 0) Or (r = 7)
+		For Local k = #QUEEN To #KNIGHT Step -1
+			mf[sp] = f
+			mt[sp] = t
+			mp[sp] = k
+			mg[sp] = flag
+			ms[sp] = 9000 + value[k] + gain
+			sp = sp + 1
+		Next
+		Return(sp)
+	EndIf
+	If (quiet = False) And (gain = 0) Then Return(sp)
+	mf[sp] = f
+	mt[sp] = t
+	mp[sp] = 0
+	mg[sp] = flag
+	ms[sp] = 0
+	If gain > 0 Then ms[sp] = 8000 + gain
+	Return(sp + 1)
+EndFunction
+
+; Generate moves (kings may still be left in check) and return the new top
+; of the stack.  Without "quiet" only captures and promotions are made.
+Function p_Generate(sp, quiet)
+	Local me = side
+	Local foe = 1 - me
+	Local up = 10 - me * 20
+	Local home = 1 + me * 5
+	For Local i = 0 To 63
+		Local f = squares[i]
+		Local pc = b[f]
+		If pcol[pc] = me
+			Local k = pkind[pc]
+			If k = #PAWN
+				Local t = f + up
+				If b[t] = 0
+					sp = p_AddPawn(sp, f, t, #MVNORMAL, 0, quiet)
+					If (rankof[f] = home) And (quiet = True)
+						If b[t + up] = 0 Then sp = p_AddPawn(sp, f, t + up, #MVDOUBLE, 0, quiet)
+					EndIf
+				EndIf
+				For Local d = -1 To 1 Step 2
+					Local c = f + up + d
+					If pcol[b[c]] = foe
+						sp = p_AddPawn(sp, f, c, #MVNORMAL, value[pkind[b[c]]], quiet)
+					ElseIf (c = passant) And (passant > 0)
+						sp = p_AddPawn(sp, f, c, #MVPASSANT, 100, quiet)
+					EndIf
+				Next
+			Else
+				Local dirs = kingdirs
+				Local first = 0
+				Local last = 7
+				If k = #KNIGHT Then dirs = knightdirs
+				If k = #BISHOP
+					dirs = diagdirs
+					last = 3
+				ElseIf k = #ROOK
+					dirs = linedirs
+					last = 3
+				EndIf
+				Local slides = False
+				If (k = #BISHOP) Or (k = #ROOK) Or (k = #QUEEN) Then slides = True
+				For Local j = first To last
+					Local d = dirs[j]
+					Local t = f + d
+					Local more = True
+					While more = True
+						Local target = b[t]
+						If target = 0
+							If quiet = True
+								mf[sp] = f
+								mt[sp] = t
+								mp[sp] = 0
+								mg[sp] = #MVNORMAL
+								ms[sp] = 0
+								sp = sp + 1
+							EndIf
+							If slides = False Then more = False
+							t = t + d
+						Else
+							If pcol[target] = foe
+								mf[sp] = f
+								mt[sp] = t
+								mp[sp] = 0
+								mg[sp] = #MVNORMAL
+								ms[sp] = 8000 + value[pkind[target]] - k
+								sp = sp + 1
+							EndIf
+							more = False
+						EndIf
+					Wend
+				Next
+				If (k = #KING) And (quiet = True) And (castle > 0)
+					Local base = 1 + me * 3
+					If p_HasRight(base) = True
+						If (b[f + 1] = 0) And (b[f + 2] = 0)
+							If (p_Attacked(f, foe) = False) And (p_Attacked(f + 1, foe) = False)
+								mf[sp] = f
+								mt[sp] = f + 2
+								mp[sp] = 0
+								mg[sp] = #MVSHORT
+								ms[sp] = 60
+								sp = sp + 1
+							EndIf
+						EndIf
+					EndIf
+					If p_HasRight(base * 2) = True
+						If (b[f - 1] = 0) And (b[f - 2] = 0) And (b[f - 3] = 0)
+							If (p_Attacked(f, foe) = False) And (p_Attacked(f - 1, foe) = False)
+								mf[sp] = f
+								mt[sp] = f - 2
+								mp[sp] = 0
+								mg[sp] = #MVLONG
+								ms[sp] = 50
+								sp = sp + 1
+							EndIf
+						EndIf
+					EndIf
+				EndIf
+			EndIf
+		EndIf
+	Next
+	Return(sp)
+EndFunction
+
+Function p_Make(f, t, promo, flag)
+	Local pc = b[f]
+	Local cap = b[t]
+	uf[hp] = f
+	ut[hp] = t
+	umoved[hp] = pc
+	uflag[hp] = flag
+	ucastle[hp] = castle
+	upassant[hp] = passant
+	uhalf[hp] = half
+	uscore[hp] = score
+	uheavy[hp] = heavy
+
+	half = half + 1
+	passant = 0
+	score = score - psq[pc * 120 + f]
+	If cap > 0
+		score = score - psq[cap * 120 + t]
+		heavy = heavy - pheavy[cap]
+		half = 0
+	EndIf
+	b[f] = 0
+	Local k = pkind[pc]
+	If k = #PAWN
+		half = 0
+		Local up = 10 - side * 20
+		If flag = #MVDOUBLE
+			passant = f + up
+		ElseIf flag = #MVPASSANT
+			cap = b[t - up]
+			b[t - up] = 0
+			score = score - psq[cap * 120 + t - up]
+		EndIf
+		If promo > 0
+			pc = promo + side * 6
+			heavy = heavy + pheavy[pc]
+		EndIf
+	ElseIf k = #KING
+		kingat[side] = t
+		If flag = #MVSHORT
+			Local rk = b[t + 1]
+			b[t + 1] = 0
+			b[t - 1] = rk
+			score = score - psq[rk * 120 + t + 1] + psq[rk * 120 + t - 1]
+		ElseIf flag = #MVLONG
+			Local rk = b[t - 2]
+			b[t - 2] = 0
+			b[t + 1] = rk
+			score = score - psq[rk * 120 + t - 2] + psq[rk * 120 + t + 1]
+		EndIf
+	EndIf
+	b[t] = pc
+	score = score + psq[pc * 120 + t]
+	ucap[hp] = cap
+	If castle > 0
+		If (castlemask[f] < 15) Or (castlemask[t] < 15) Then castle = p_Keep(p_Keep(castle, castlemask[f]), castlemask[t])
+	EndIf
+	side = 1 - side
+	hp = hp + 1
+EndFunction
+
+Function p_Unmake()
+	hp = hp - 1
+	side = 1 - side
+	Local f = uf[hp]
+	Local t = ut[hp]
+	Local pc = umoved[hp]
+	Local flag = uflag[hp]
+	b[f] = pc
+	If flag = #MVPASSANT
+		b[t] = 0
+		b[t - 10 + side * 20] = ucap[hp]
+	Else
+		b[t] = ucap[hp]
+	EndIf
+	If pkind[pc] = #KING
+		kingat[side] = f
+		If flag = #MVSHORT
+			b[t + 1] = b[t - 1]
+			b[t - 1] = 0
+		ElseIf flag = #MVLONG
+			b[t - 2] = b[t + 1]
+			b[t + 1] = 0
+		EndIf
+	EndIf
+	castle = ucastle[hp]
+	passant = upassant[hp]
+	half = uhalf[hp]
+	score = uscore[hp]
+	heavy = uheavy[hp]
+EndFunction
+
+; Fill lf, lt, lp and lg with the legal moves of the current position
+Function p_ListLegal()
+	Local top = p_Generate(0, True)
+	lnum = 0
+	For Local i = 0 To top - 1
+		Local f = mf[i]
+		Local t = mt[i]
+		Local pr = mp[i]
+		Local fl = mg[i]
+		p_Make(f, t, pr, fl)
+		If p_InCheck(1 - side) = False
+			lf[lnum] = f
+			lt[lnum] = t
+			lp[lnum] = pr
+			lg[lnum] = fl
+			lnum = lnum + 1
+		EndIf
+		p_Unmake()
+	Next
+EndFunction
+
+; A number that is the same whenever the same position comes back
+Function p_PosKey()
+	Local key = side * 7 + castle * 31
+	For Local i = 0 To 63
+		Local sq = squares[i]
+		If b[sq] > 0 Then key = key + fingerprint[b[sq] * 120 + sq]
+	Next
+	If passant > 0
+		; only counts when a pawn stands ready to take
+		Local from = passant - 10 + side * 20
+		If (b[from - 1] = #PAWN + side * 6) Or (b[from + 1] = #PAWN + side * 6) Then key = key + passant * 1009
+	EndIf
+	Return(key)
+EndFunction
+
+; How often was this position on the board, up to entry "last"?
+Function p_SeenBefore(key, last)
+	Local count = 0
+	For Local i = 0 To last
+		If poskeys[i] = key Then count = count + 1
+	Next
+	Return(count)
+EndFunction
+
+; Neither side has enough left to give mate
+Function p_TooFewPieces()
+	Local minor = 0
+	For Local i = 0 To 63
+		Local k = pkind[b[squares[i]]]
+		If (k = #PAWN) Or (k = #ROOK) Or (k = #QUEEN) Then Return(False)
+		If (k = #KNIGHT) Or (k = #BISHOP) Then minor = minor + 1
+	Next
+	If minor < 2 Then Return(True)
+	Return(False)
+EndFunction
+
+Function p_SquareName(sq)
+	Return(MidStr("abcdefgh", fileof[sq], 1) .. (rankof[sq] + 1))
+EndFunction
+
+; Chess notation of legal move number i, without + or #
+Function p_Notation(i)
+	Local f = lf[i]
+	Local t = lt[i]
+	If lg[i] = #MVSHORT Then Return("O-O")
+	If lg[i] = #MVLONG Then Return("O-O-O")
+	Local k = pkind[b[f]]
+	Local takes = False
+	If (b[t] > 0) Or (lg[i] = #MVPASSANT) Then takes = True
+	Local s = letters[k]
+	If k = #PAWN
+		If takes = True Then s = MidStr("abcdefgh", fileof[f], 1)
+	Else
+		Local twin = False
+		Local samefile = False
+		Local samerank = False
+		For Local j = 0 To lnum - 1
+			If (lt[j] = t) And (lf[j] <> f)
+				If b[lf[j]] = b[f]
+					twin = True
+					If fileof[lf[j]] = fileof[f] Then samefile = True
+					If rankof[lf[j]] = rankof[f] Then samerank = True
+				EndIf
+			EndIf
+		Next
+		If twin = True
+			If (samefile = False) Or (samerank = True) Then s = s .. MidStr("abcdefgh", fileof[f], 1)
+			If samefile = True Then s = s .. (rankof[f] + 1)
+		EndIf
+	EndIf
+	If takes = True Then s = s .. "x"
+	s = s .. p_SquareName(t)
+	If lp[i] > 0 Then s = s .. "=" .. letters[lp[i]]
+	Return(s)
+EndFunction
+
+; ================================================================ computer player
+
+Const #MATE = 30000
+Const #INFINITE = 32000
+
+nodes = 0
+nexttick = 0
+stopnow = False             ; time is up: use the best move so far
+cancelled = False           ; the player pressed a button instead
+thinkstart = 0
+thinktime = 0
+killer = {}
+tried = {}                  ; how often a quiet move proved strong
+rootn = 0
+rf = {}
+rt = {}
+rp = {}
+rg = {}
+rs = {}
+
+; The score of the position for the side to move
+Function p_Evaluate()
+	Local v = score
+	If heavy < 2700
+		; endgame: kings come out, and a losing king is driven to the edge
+		v = v + middle[kingat[0]] - middle[kingat[1]]
+		If Abs(v) > 350
+			Local dist = Abs(fileof[kingat[0]] - fileof[kingat[1]]) + Abs(rankof[kingat[0]] - rankof[kingat[1]])
+			If v > 0
+				v = v - 2 * middle[kingat[1]] - dist * 6
+			Else
+				v = v + 2 * middle[kingat[0]] + dist * 6
+			EndIf
+		EndIf
+	EndIf
+	If side = 1 Then Return(-v)
+	Return(v)
+EndFunction
+
+; Bring the most promising of moves i to top - 1 to position i
+Function p_PickMove(i, top)
+	Local best = i
+	Local bestv = ms[i]
+	For Local j = i + 1 To top - 1
+		If ms[j] > bestv
+			best = j
+			bestv = ms[j]
+		EndIf
+	Next
+	If best <> i
+		Local tmp = mf[i]
+		mf[i] = mf[best]
+		mf[best] = tmp
+		tmp = mt[i]
+		mt[i] = mt[best]
+		mt[best] = tmp
+		tmp = mp[i]
+		mp[i] = mp[best]
+		mp[best] = tmp
+		tmp = mg[i]
+		mg[i] = mg[best]
+		mg[best] = tmp
+		ms[best] = ms[i]
+		ms[i] = bestv
+	EndIf
+EndFunction
+
+; Play out captures until the position is calm
+Function p_Calm(alpha, beta, sp, depth)
+	nodes = nodes + 1
+	If nodes >= nexttick Then p_ThinkTick()
+	Local v = p_Evaluate()
+	If (v >= beta) Or (depth = 0) Then Return(v)
+	Local low = v
+	If v > alpha Then alpha = v
+	Local top = p_Generate(sp, False)
+	For Local i = sp To top - 1
+		p_PickMove(i, top)
+		; skip captures that cannot catch up even with a bonus
+		If low + ms[i] - 8000 + 150 >= alpha
+			p_Make(mf[i], mt[i], mp[i], mg[i])
+			If p_InCheck(1 - side) = False
+				v = -p_Calm(-beta, -alpha, top, depth - 1)
+				p_Unmake()
+				If stopnow = True Then Return(0)
+				If v > low Then low = v
+				If v > alpha Then alpha = v
+				If alpha >= beta Then Return(low)
+			Else
+				p_Unmake()
+			EndIf
+		EndIf
+	Next
+	Return(low)
+EndFunction
+
+Function p_Search(depth, alpha, beta, sp, ply)
+	Local check = p_InCheck(side)
+	If (check = True) And (ply < 12) Then depth = depth + 1
+	If depth <= 0 Then Return(p_Calm(alpha, beta, sp, 8))
+	nodes = nodes + 1
+	If nodes >= nexttick Then p_ThinkTick()
+	If stopnow = True Then Return(0)
+	If half >= 100 Then Return(0)
+
+	Local top = p_Generate(sp, True)
+	Local kill = killer[ply]
+	For Local i = sp To top - 1
+		If ms[i] < 100
+			Local id = mf[i] * 120 + mt[i]
+			If id = kill
+				ms[i] = 7000
+			Else
+				ms[i] = Min(6000, ms[i] + tried[id])
+			EndIf
+		EndIf
+	Next
+
+	Local best = -#INFINITE
+	Local count = 0
+	For Local i = sp To top - 1
+		p_PickMove(i, top)
+		Local f = mf[i]
+		Local t = mt[i]
+		Local quiet = False
+		If (b[t] = 0) And (mp[i] = 0) Then quiet = True
+		p_Make(f, t, mp[i], mg[i])
+		If p_InCheck(1 - side) = False
+			count = count + 1
+			Local v
+			If count = 1
+				v = -p_Search(depth - 1, -beta, -alpha, top, ply + 1)
+			Else
+				; late quiet moves get a shallower look first
+				Local less = 1
+				If (count > 6) And (depth > 2) And (quiet = True) And (check = False) Then less = 2
+				v = -p_Search(depth - less, -alpha - 1, -alpha, top, ply + 1)
+				If (v > alpha) And ((v < beta) Or (less = 2)) Then v = -p_Search(depth - 1, -beta, -alpha, top, ply + 1)
+			EndIf
+			p_Unmake()
+			If stopnow = True Then Return(0)
+			If v > best Then best = v
+			If v > alpha Then alpha = v
+			If alpha >= beta
+				If quiet = True
+					killer[ply] = f * 120 + t
+					tried[f * 120 + t] = tried[f * 120 + t] + depth * depth
+				EndIf
+				Return(best)
+			EndIf
+		Else
+			p_Unmake()
+		EndIf
+	Next
+	If count = 0
+		If check = True Then Return(ply - #MATE)
+		Return(0)
+	EndIf
+	Return(best)
+EndFunction
+
+; Score one move from the position on the board
+Function p_TryRoot(i, depth, alpha, beta)
+	p_Make(rf[i], rt[i], rp[i], rg[i])
+	Local v = 0
+	If p_SeenBefore(p_PosKey(), hp - 1) = 0 Then v = -p_Search(depth - 1, -beta, -alpha, 0, 1)
+	p_Unmake()
+	Return(v)
+EndFunction
+
+; Choose a move for the side to move.  Returns an index into the legal
+; move list, or -1 when the player interrupted.
+Function p_Think(level)
+	Local maxdepth = 1
+	Local noise = 110
+	thinktime = 60000
+	If level = 1
+		maxdepth = 2
+		noise = 30
+	ElseIf level = 2
+		maxdepth = 5
+		noise = 0
+		thinktime = 3000
+	ElseIf level = 3
+		maxdepth = 12
+		noise = 0
+		thinktime = 9000
+	EndIf
+	nodes = 0
+	nexttick = 60
+	stopnow = False
+	cancelled = False
+	thinkstart = GetTimer(1)
+	For Local i = 0 To 80
+		killer[i] = 0
+	Next
+	For Local i = 0 To 14399
+		tried[i] = 0
+	Next
+
+	; shuffle, so that equal moves are not always played in the same order
+	rootn = lnum
+	Local index = {}
+	For Local i = 0 To rootn - 1
+		index[i] = i
+	Next
+	For Local i = rootn - 1 To 1 Step -1
+		Local j = Rnd(i + 1)
+		Local tmp = index[i]
+		index[i] = index[j]
+		index[j] = tmp
+	Next
+	For Local i = 0 To rootn - 1
+		Local j = index[i]
+		rf[i] = lf[j]
+		rt[i] = lt[j]
+		rp[i] = lp[j]
+		rg[i] = lg[j]
+	Next
+
+	Local best = 0
+	For Local depth = 1 To maxdepth
+		Local alpha = -#INFINITE
+		Local found = 0
+		For Local i = 0 To rootn - 1
+			Local v
+			If noise > 0
+				v = p_TryRoot(i, depth, -#INFINITE, #INFINITE)
+				If Abs(v) < #MATE - 100 Then v = v + Rnd(noise)
+			ElseIf i = 0
+				v = p_TryRoot(i, depth, -#INFINITE, #INFINITE)
+			Else
+				v = p_TryRoot(i, depth, alpha, #INFINITE)
+			EndIf
+			If stopnow = True Then Break
+			If v > alpha
+				alpha = v
+				found = i
+				best = i
+			EndIf
+		Next
+		If cancelled = True Then Return(-1)
+		; the best move so far is examined first in the next round
+		If found > 0
+			Local a = index[found]
+			Local tf = rf[found]
+			Local tt = rt[found]
+			Local tp = rp[found]
+			Local tg = rg[found]
+			For Local j = found To 1 Step -1
+				index[j] = index[j - 1]
+				rf[j] = rf[j - 1]
+				rt[j] = rt[j - 1]
+				rp[j] = rp[j - 1]
+				rg[j] = rg[j - 1]
+			Next
+			index[0] = a
+			rf[0] = tf
+			rt[0] = tt
+			rp[0] = tp
+			rg[0] = tg
+			best = 0
+		EndIf
+		If stopnow = True Then Break
+		If Abs(alpha) > #MATE - 100 Then Break
+		If (rootn = 1) Or (GetTimer(1) - thinkstart > thinktime / 2) Then Break
+	Next
+	Return(index[best])
+EndFunction
+
+; ================================================================ screen state
+
+gstate = #STSETUP
+playing = False             ; a game is on the board
+thinking = False
+flipped = False
+selected = 0                ; square of the chosen fighter
+cursor = 0                  ; keyboard cursor square, 0 when hidden
+hintf = 0
+hintt = 0
+lastf = 0
+lastt = 0
+checked = 0                 ; square of a king in check
+winner = -1                 ; side that won, -1 while undecided
+ending = ""
+message = ""
+promofrom = 0
+promoto = 0
+
+buttons = {}
+btcount = 0
+tick = 0
+lastframe = 0
+shake = 0
+
+; input collected by the event handlers
+clicked = False
+clickx = 0
+clicky = 0
+keyhit = ""
+
+; duels
+hidden = {}                 ; squares whose fighter is drawn as an actor
+actors = {}
+acount = 0
+parts = {}
+pcount = 0
+rings = {}
+rcount = 0
+skip = False
+incine = False
+
+Function p_Play(id)
+	If prefs.sound = True Then PlaySample(id)
+EndFunction
+
+Function p_Text(x, y, txt, fontid, col)
+	UseFont(fontid)
+	SetFontStyle(#ANTIALIAS)
+	SetFontColor(col)
+	TextOut(Int(x), Int(y), txt)
+EndFunction
+
+Function p_TextBox(x, y, w, h, txt, fontid, col)
+	UseFont(fontid)
+	SetFontStyle(#ANTIALIAS)
+	SetFontColor(col)
+	TextOut(Int(x + (w - TextWidth(txt)) / 2), Int(y + (h - TextHeight(txt)) / 2), txt)
+EndFunction
+
+Function p_Button(id, x, y, w, h, txt, active)
+	Local col = #COLBUTTON
+	If active = True Then col = #COLACTIVE
+	Box(x, y, w, h, #COLLINE)
+	Box(x + 1, y + 1, w - 2, h - 2, col)
+	p_TextBox(x, y, w, h, txt, 2, #COLTEXT)
+	buttons[btcount] = {id = id, x = x, y = y, w = w, h = h}
+	btcount = btcount + 1
+EndFunction
+
+Function p_ButtonAt(x, y)
+	For Local i = 0 To btcount - 1
+		Local bt = buttons[i]
+		If (x >= bt.x) And (y >= bt.y) And (x < bt.x + bt.w) And (y < bt.y + bt.h) Then Return(bt.id)
+	Next
+	Return(0)
+EndFunction
+
+; Screen column and row of a square; both swap when the board is turned
+Function p_ColOf(sq)
+	If flipped = True Then Return(7 - fileof[sq])
+	Return(fileof[sq])
+EndFunction
+
+Function p_RowOf(sq)
+	If flipped = True Then Return(rankof[sq])
+	Return(7 - rankof[sq])
+EndFunction
+
+Function p_FootX(sq)
+	Return(#BOARDX + p_ColOf(sq) * #SQW + 44)
+EndFunction
+
+Function p_FootY(sq)
+	Return(#BOARDY + p_RowOf(sq) * #SQH + #FOOT)
+EndFunction
+
+Function p_SquareAt(x, y)
+	If (x < #BOARDX) Or (y < #BOARDY) Then Return(0)
+	Local col = Int((x - #BOARDX) / #SQW)
+	Local row = Int((y - #BOARDY) / #SQH)
+	If (col > 7) Or (row > 7) Then Return(0)
+	If flipped = True Then Return(21 + 7 - col + row * 10)
+	Return(21 + col + (7 - row) * 10)
+EndFunction
+
+; dir is 1 when facing right and 0 when facing left
+Function p_Fighter(army, kind, dir, row, col, x, y)
+	DisplayBrushPart(10 + army * 12 + (kind - 1) * 2 + 1 - dir, col * #CELLW, row * #CELLH, Int(x) - #CELLFX, Int(y) - #CELLFY, #CELLW, #CELLH)
+EndFunction
+
+Function p_Mark(num, sq)
+	If sq > 0 Then DisplayBrushPart(2, num * 88, 0, #BOARDX + p_ColOf(sq) * #SQW, #BOARDY + p_RowOf(sq) * #SQH, 88, 66)
+EndFunction
+
+Function p_IsTarget(sq)
+	If selected = 0 Then Return(False)
+	For Local i = 0 To lnum - 1
+		If (lf[i] = selected) And (lt[i] = sq) Then Return(True)
+	Next
+	Return(False)
+EndFunction
+
+; Is it a human's turn?
+Function p_HumanTurn()
+	If (playing = False) Or (winner <> -1) Then Return(False)
+	If prefs.mode = 1 Then Return(True)
+	If (prefs.mode = 0) And (side = prefs.human) Then Return(True)
+	Return(False)
+EndFunction
+
+; ================================================================ drawing
+
+Function p_DrawBoard()
+	If playing = True
+		p_Mark(3, lastf)
+		p_Mark(3, lastt)
+		p_Mark(4, checked)
+		If (gstate = #STPLAY) And (incine = False)
+			p_Mark(5, hintf)
+			p_Mark(0, hintt)
+			p_Mark(0, selected)
+			If selected > 0
+				For Local i = 0 To lnum - 1
+					; a promotion is listed four times but needs one marker
+					If (lf[i] = selected) And ((lp[i] = 0) Or (lp[i] = #QUEEN))
+						If (b[lt[i]] > 0) Or (lg[i] = #MVPASSANT)
+							p_Mark(2, lt[i])
+						Else
+							p_Mark(1, lt[i])
+						EndIf
+					EndIf
+				Next
+			EndIf
+			p_Mark(0, cursor)
+		EndIf
+	EndIf
+	For Local i = 0 To 7
+		Local f = i
+		Local r = 8 - i
+		If flipped = True
+			f = 7 - i
+			r = i + 1
+		EndIf
+		p_TextBox(#BOARDX + i * #SQW, 683, #SQW, 26, MidStr("abcdefgh", f, 1), 2, #COLGOLD)
+		p_TextBox(13, #BOARDY + i * #SQH, 12, #SQH, r .. "", 1, #COLGOLD)
+	Next
+EndFunction
+
+; Back to front, so that nearer fighters overlap the ones behind them
+Function p_DrawFighters()
+	Local ox = 0
+	Local oy = 0
+	If shake > 0
+		ox = Rnd(shake * 2 + 1) - shake
+		oy = Rnd(shake + 1) - Int(shake / 2)
+	EndIf
+	For Local row = 0 To 7
+		For Local col = 0 To 7
+			Local sq = 21 + col + (7 - row) * 10
+			If flipped = True Then sq = 28 - col + row * 10
+			Local pc = b[sq]
+			If (pc > 0) And (hidden[sq] = False)
+				Local army = pcol[pc]
+				Local arow = #ROWIDLE
+				Local frame = Int(tick / 5 + sq * 1.7) % 6
+				If (winner = army) Then frame = 8 + Int(tick / 6 + sq) % 2
+				If (winner = 1 - army) And (pkind[pc] = #KING)
+					arow = #ROWFALL
+					frame = 9
+				ElseIf winner = 1 - army
+					frame = 7
+				ElseIf (sq = selected) And (incine = False)
+					arow = #ROWWALK
+					frame = Int(tick / 3) % 8
+				EndIf
+				p_Fighter(army, pkind[pc], 1 - army, arow, frame, #BOARDX + col * #SQW + 44 + ox, #BOARDY + row * #SQH + #FOOT + oy)
+			EndIf
+		Next
+		For Local i = 0 To acount - 1
+			Local a = actors[i]
+			If a.shown = True
+				Local arow = Max(0, Min(7, Int((a.y - #BOARDY) / #SQH)))
+				If arow = row Then p_Fighter(a.army, a.kind, a.dir, a.row, a.col, a.x + ox, a.y - a.lift + oy)
+			EndIf
+		Next
+	Next
+EndFunction
+
+Function p_DrawEffects()
+	For Local i = 0 To rcount - 1
+		Local r = rings[i]
+		If r.age >= 0 Then DisplayBrushPart(4, Min(5, Int(r.age / 2)) * 200, 0, Int(r.x) - 100, Int(r.y) - 40, 200, 80)
+	Next
+	For Local i = 0 To pcount - 1
+		Local p = parts[i]
+		Local frame = Int((p.age + p.spin) / 3) % 4
+		If (p.kind = #FXPUFF) Or (p.kind = #FXSPARK) Then frame = Min(3, Int(p.age * 4 / p.life))
+		DisplayBrushPart(3, frame * 32, p.kind * 32, Int(p.x) - 16, Int(p.y) - 16, 32, 32)
+	Next
+EndFunction
+
+Function p_DrawPanel()
+	btcount = 0
+	p_TextBox(762, 20, 250, 36, "HollyGambit", 4, #COLGOLD)
+	If playing = True
+		Local s = armynames[side] .. " to move"
+		Local col = #COLSUN
+		If side = 1 Then col = #COLMOON
+		If thinking = True Then s = armynames[side] .. " is thinking" .. LeftStr("...", Int(tick / 8) % 4)
+		If winner <> -1 Then s = ending
+		p_TextBox(762, 56, 250, 22, s, 2, col)
+
+		; fallen fighters, one row per army
+		For Local army = 0 To 1
+			Local count = 0
+			For Local k = #QUEEN To #PAWN Step -1
+				For Local i = 0 To hp - 1
+					If ucap[i] = k + army * 6
+						DisplayBrushPart(5, (k - 1) * 40, army * 40, 770 + count * 14, 76 + army * 34, 40, 40)
+						count = count + 1
+					EndIf
+				Next
+			Next
+		Next
+
+		; the last moves
+		Local rows = Int((hp + 1) / 2)
+		Local first = Max(0, rows - 13)
+		For Local i = first To rows - 1
+			Local y = 157 + (i - first) * 19
+			p_Text(784, y, (i + 1) .. ".", 1, #COLSOFT)
+			p_Text(824, y, san[i * 2], 1, #COLSUN)
+			If i * 2 + 1 < hp Then p_Text(910, y, san[i * 2 + 1], 1, #COLMOON)
+		Next
+	EndIf
+
+	If (gstate = #STPLAY) Or (gstate = #STOVER)
+		Local x2 = 890
+		p_Button(#BTNEW, 774, 420, 110, 36, "New game", False)
+		p_Button(#BTUNDO, x2, 420, 110, 36, "Undo", False)
+		p_Button(#BTHINT, 774, 462, 110, 36, "Hint", False)
+		p_Button(#BTFLIP, x2, 462, 110, 36, "Turn board", False)
+		p_Button(#BTHELP, 774, 504, 110, 36, "Help", False)
+		If prefs.sound = True
+			p_Button(#BTSOUND, x2, 504, 110, 36, "Sound: On", False)
+		Else
+			p_Button(#BTSOUND, x2, 504, 110, 36, "Sound: Off", False)
+		EndIf
+		p_Button(#BTBATTLE, 774, 546, 226, 36, "Duels: " .. battlenames[prefs.battles], False)
+	EndIf
+
+	If playing = True
+		Local who = {"You", "You"}
+		If prefs.mode = 0
+			who[1 - prefs.human] = "Computer (" .. levelnames[prefs.level] .. ")"
+		ElseIf prefs.mode = 1
+			who = {"Player 1", "Player 2"}
+		Else
+			who = {"Computer (" .. levelnames[prefs.level] .. ")", "Computer (" .. levelnames[prefs.level] .. ")"}
+		EndIf
+		DisplayBrushPart(5, 5 * 40, 0, 776, 600, 40, 40)
+		p_Text(818, 602, armynames[0], 2, #COLSUN)
+		p_Text(818, 622, who[0], 1, #COLTEXT)
+		DisplayBrushPart(5, 5 * 40, 40, 776, 660, 40, 40)
+		p_Text(818, 662, armynames[1], 2, #COLMOON)
+		p_Text(818, 682, who[1], 1, #COLTEXT)
+	EndIf
+	p_TextBox(28, 714, 704, 46, message, 3, #COLTEXT)
+EndFunction
+
+Function p_Window(x, y, w, h, title)
+	btcount = 0
+	Box(x - 4, y - 4, w + 8, h + 8, #COLLINE)
+	Box(x, y, w, h, #COLDIALOG)
+	p_TextBox(x, y + 12, w, 36, title, 4, #COLGOLD)
+EndFunction
+
+Function p_DrawSetup()
+	p_Window(112, 190, 536, 420, "A new battle")
+	p_Text(140, 252, "Who plays?", 2, #COLSOFT)
+	Local modes = {"Me against computer", "Two players", "Demo"}
+	Local widths = {210, 140, 110}
+	Local x = 140
+	For Local i = 0 To 2
+		Local on = False
+		If prefs.mode = i Then on = True
+		p_Button(#BTMODE + i, x, 276, widths[i], 38, modes[i], on)
+		x = x + widths[i] + 10
+	Next
+	If prefs.mode = 0
+		p_Text(140, 330, "Your army (Sunforge moves first)", 2, #COLSOFT)
+		For Local i = 0 To 1
+			Local on = False
+			If prefs.human = i Then on = True
+			p_Button(#BTSIDE + i, 140 + i * 245, 354, 235, 62, "        " .. armynames[i], on)
+			DisplayBrushPart(5, 5 * 40, i * 40, 158 + i * 245, 364, 40, 40)
+		Next
+	EndIf
+	If prefs.mode <> 1
+		p_Text(140, 432, "Computer strength", 2, #COLSOFT)
+		For Local i = 0 To 3
+			Local on = False
+			If prefs.level = i Then on = True
+			p_Button(#BTLEVEL + i, 140 + i * 122, 456, 114, 38, levelnames[i], on)
+		Next
+	EndIf
+	If playing = True
+		p_Button(#BTCLOSE, 140, 540, 140, 44, "Cancel", False)
+		p_Button(#BTSTART, 300, 540, 320, 44, "To battle!", True)
+	Else
+		p_Button(#BTSTART, 220, 540, 320, 44, "To battle!", True)
+	EndIf
+EndFunction
+
+Function p_DrawPromotion()
+	p_Window(130, 270, 500, 230, "Promote to")
+	For Local k = #QUEEN To #KNIGHT Step -1
+		Local x = 146 + (#QUEEN - k) * 118
+		p_Button(#BTPROMO + k, x, 330, 112, 152, "", False)
+		p_Fighter(side, k, 1, #ROWIDLE, Int(tick / 5) % 6, x + 56, 448)
+		p_TextBox(x, 454, 112, 24, kindnames[k], 2, #COLTEXT)
+	Next
+EndFunction
+
+Function p_DrawHelp()
+	p_Window(60, 150, 640, 530, "How to play")
+	Local x = 84
+	For Local k = #PAWN To #KING
+		p_Fighter(0, k, 1, #ROWIDLE, Int(tick / 5) % 6, x + 46, 316)
+		p_Fighter(1, k, 0, #ROWIDLE, Int(tick / 5) % 6, x + 46, 436)
+		p_TextBox(x, 442, 92, 22, kindnames[k], 2, #COLGOLD)
+		x = x + 100
+	Next
+	p_Text(90, 480, "Click a fighter, then click where it should go. Normal chess rules apply.", 2, #COLTEXT)
+	p_Text(90, 504, "Every capture is a duel. Click during a duel to skip it.", 2, #COLTEXT)
+	p_Text(90, 528, "Cursor keys and Return also move. Esc lets go of a fighter.", 2, #COLTEXT)
+	p_Text(90, 552, "Keys: N new game, U undo, H hint, T turn the board, D duels, S sound.", 2, #COLTEXT)
+	p_Button(#BTCLOSE, 290, 606, 180, 44, "Got it", True)
+EndFunction
+
+Function p_DrawOver()
+	p_Window(190, 300, 380, 170, ending)
+	p_TextBox(190, 350, 380, 30, message, 2, #COLTEXT)
+	p_Button(#BTCLOSE, 212, 404, 160, 42, "See the board", False)
+	p_Button(#BTNEW, 388, 404, 160, 42, "New game", True)
+EndFunction
+
+Function p_Render()
+	DisplayBrush(1, 0, 0)
+	p_DrawBoard()
+	p_DrawFighters()
+	p_DrawEffects()
+	p_DrawPanel()
+	If gstate = #STSETUP
+		p_DrawSetup()
+	ElseIf gstate = #STPROMO
+		p_DrawPromotion()
+	ElseIf gstate = #STHELP
+		p_DrawHelp()
+	ElseIf (gstate = #STOVER) And (incine = False)
+		p_DrawOver()
+	EndIf
+	Flip()
+EndFunction
+
+; ================================================================ input and timing
+
+Function p_OnMouse(msg)
+	clicked = True
+	clickx = MouseX()
+	clicky = MouseY()
+EndFunction
+
+Function p_OnKey(msg)
+	; ignore anything that does not arrive as a named key
+	Local key = RawGet(msg, "key")
+	If GetType(key) = #STRING Then keyhit = key
+EndFunction
+
+; Let the event handlers run
+Function p_Pump()
+	For Local i = 1 To 6
+		CheckEvent()
+	Next
+EndFunction
+
+; Sleep until the next frame is due
+Function p_NextFrame()
+	p_Pump()
+	Local left = #FRAMEMS - (GetTimer(1) - lastframe)
+	If left > 1 Then Wait(Int(left), #MILLISECONDS)
+	lastframe = GetTimer(1)
+	tick = tick + 1
+EndFunction
+
+; Called every few dozen positions while the computer thinks
+Function p_ThinkTick()
+	nexttick = nodes + 60
+	Local now = GetTimer(1)
+	If now - thinkstart > thinktime Then stopnow = True
+	If now - lastframe >= 70
+		; the search shuffles the real board, so show a copy instead
+		p_ShowThinking()
+		p_Pump()
+		lastframe = GetTimer(1)
+		tick = tick + 2
+		If clicked = True
+			If p_ButtonAt(clickx, clicky) > 0
+				stopnow = True
+				cancelled = True
+			Else
+				clicked = False
+			EndIf
+		EndIf
+		keyhit = ""
+	EndIf
+EndFunction
+
+stageb = {}                 ; board, side and move count shown while thinking
+stageside = 0
+stagehp = 0
+
+Function p_ShowThinking()
+	Local realb = b
+	Local realside = side
+	Local realhp = hp
+	b = stageb
+	side = stageside
+	hp = stagehp
+	p_Render()
+	b = realb
+	side = realside
+	hp = realhp
+EndFunction
+
+; ================================================================ duels
+
+Function p_Particle(kind, x, y, vx, vy, weight, life)
+	If pcount >= #MAXPARTS Then Return
+	parts[pcount] = {kind = kind, x = x, y = y, vx = vx, vy = vy, weight = weight, life = life, age = 0, spin = Rnd(12)}
+	pcount = pcount + 1
+EndFunction
+
+Function p_Burst(kind, x, y, num, speed, weight, life)
+	For Local i = 1 To num
+		Local a = Rnd(628) / 100
+		Local v = speed * (0.35 + Rnd(65) / 100)
+		p_Particle(kind, x, y, Cos(a) * v, Sin(a) * v - speed * 0.4, weight, life + Rnd(8))
+	Next
+EndFunction
+
+Function p_Ring(x, y, delay)
+	rings[rcount] = {x = x, y = y, age = -delay}
+	rcount = rcount + 1
+EndFunction
+
+; Clockwork spills gears and springs, spirits turn into leaves and moths
+Function p_Scatter(army, x, y, num)
+	If army = 0
+		p_Burst(#FXGEAR, x, y, num, 6, 0.42, 22)
+		p_Burst(#FXSPRING, x, y, Int(num / 2), 7, 0.42, 22)
+		p_Burst(#FXPUFF, x, y, 4, 2, -0.05, 14)
+	Else
+		p_Burst(#FXLEAF, x, y, num, 5, 0.14, 26)
+		p_Burst(#FXPETAL, x, y, Int(num / 2), 4, 0.10, 26)
+		p_Burst(#FXMOTH, x, y, 3, 3, -0.10, 30)
+	EndIf
+EndFunction
+
+Function p_MoveEffects()
+	Local i = 0
+	While i < pcount
+		Local p = parts[i]
+		p.age = p.age + 1
+		If p.age >= p.life
+			pcount = pcount - 1
+			parts[i] = parts[pcount]
+		Else
+			p.x = p.x + p.vx
+			p.y = p.y + p.vy
+			p.vy = p.vy + p.weight
+			i = i + 1
+		EndIf
+	Wend
+	i = 0
+	While i < rcount
+		rings[i].age = rings[i].age + 1
+		If rings[i].age > 11
+			rcount = rcount - 1
+			rings[i] = rings[rcount]
+		Else
+			i = i + 1
+		EndIf
+	Wend
+	If shake > 0 Then shake = shake - 1
+EndFunction
+
+; Show one frame of a scene.  A click ends the scene early; a click on a
+; button is kept, so that it also takes effect afterwards.
+Function p_Frame()
+	If skip = True Then Return
+	p_MoveEffects()
+	p_Render()
+	p_NextFrame()
+	If clicked = True
+		skip = True
+		If p_ButtonAt(clickx, clicky) = 0 Then clicked = False
+	EndIf
+	If keyhit <> ""
+		skip = True
+		keyhit = ""
+	EndIf
+EndFunction
+
+Function p_Frames(num)
+	For Local i = 1 To num
+		p_Frame()
+	Next
+EndFunction
+
+Function p_AddActor(army, kind, x, y, dir)
+	Local a = {army = army, kind = kind, x = x, y = y, lift = 0, dir = dir, row = #ROWIDLE, col = 0, shown = True}
+	actors[acount] = a
+	acount = acount + 1
+	Return(a)
+EndFunction
+
+Function p_Pose(a, row, col)
+	a.row = row
+	a.col = col
+EndFunction
+
+Function p_BeginScene()
+	incine = True
+	skip = False
+	acount = 0
+	pcount = 0
+	rcount = 0
+	shake = 0
+EndFunction
+
+Function p_EndScene()
+	incine = False
+	skip = False
+	acount = 0
+	shake = 0
+	For Local i = 0 To 63
+		hidden[squares[i]] = False
+	Next
+EndFunction
+
+; Walk (or hop, for knights) to a point on the board
+Function p_WalkTo(a, x, y)
+	Local sx = a.x
+	Local sy = a.y
+	Local dist = Sqrt((x - sx) * (x - sx) + (y - sy) * (y - sy))
+	If dist < 2 Then Return
+	If x > sx + 2 Then a.dir = 1
+	If x < sx - 2 Then a.dir = 0
+	Local num = Int(Max(6, Min(26, dist / 13)))
+	If a.kind = #KNIGHT Then p_Play(#SNLEAP)
+	For Local i = 1 To num
+		If skip = False
+			a.x = sx + (x - sx) * i / num
+			a.y = sy + (y - sy) * i / num
+			If a.kind = #KNIGHT
+				a.lift = Sin(#PI * i / num) * (40 + dist / 8)
+				p_Pose(a, #ROWWALK, 2)
+			Else
+				p_Pose(a, #ROWWALK, Int(i * 2 / 3) % 8)
+				If i % 6 = 1
+					p_Play(#SNSTEP)
+					p_Particle(#FXPUFF, a.x, a.y - 2, 0, -0.4, 0, 10)
+				EndIf
+			EndIf
+			p_Frame()
+		EndIf
+	Next
+	a.x = x
+	a.y = y
+	a.lift = 0
+	p_Pose(a, #ROWIDLE, 0)
+EndFunction
+
+; One swing that the other side blocks
+Function p_Parry(a, v)
+	p_Pose(v, #ROWIDLE, 6)
+	For Local i = 0 To 5
+		p_Pose(a, #ROWATTACK, i)
+		If i = 3 Then p_Play(#SNJAB)
+		p_Frames(2)
+	Next
+	If skip = False
+		p_Play(#SNCLASH)
+		p_Burst(#FXSPARK, (a.x + v.x) / 2, v.y - 44, 7, 5, 0.25, 9)
+		If v.dir = 1
+			v.x = v.x - 5
+		Else
+			v.x = v.x + 5
+		EndIf
+	EndIf
+	p_Frames(3)
+	p_Pose(a, #ROWATTACK, 8)
+	p_Frames(2)
+	p_Pose(a, #ROWIDLE, 0)
+	p_Pose(v, #ROWIDLE, 0)
+	p_Frames(3)
+EndFunction
+
+; The loser falls apart
+Function p_Defeat(v)
+	If skip = True Then Return
+	p_Play(#SNGEARS + v.army)
+	p_Pose(v, #ROWIDLE, 7)
+	p_Frames(3)
+	p_Scatter(v.army, v.x, v.y - 42, 9)
+	For Local i = 0 To 9
+		p_Pose(v, #ROWFALL, i)
+		p_Frames(3)
+	Next
+	v.shown = False
+EndFunction
+
+; Pawn: three quick pokes
+Function p_FinishPawn(a, v)
+	For Local n = 1 To 3
+		For Local i = 2 To 6
+			p_Pose(a, #ROWATTACK, i)
+			If (i = 5) And (skip = False)
+				p_Play(#SNJAB)
+				p_Pose(v, #ROWIDLE, 7)
+				p_Burst(#FXSPARK, v.x, v.y - 36, 4, 4, 0.2, 8)
+			EndIf
+			p_Frame()
+		Next
+		p_Pose(v, #ROWIDLE, 6)
+		p_Frame()
+	Next
+	p_Defeat(v)
+EndFunction
+
+; Knight: jump over the victim and cut on the way down
+Function p_FinishKnight(a, v)
+	Local sx = a.x
+	Local tx = v.x + (v.x - a.x)
+	If (tx < 60) Or (tx > 700) Then tx = sx
+	Local crossed = False
+	If tx <> sx Then crossed = True
+	If skip = False Then p_Play(#SNLEAP)
+	For Local i = 1 To 16
+		If skip = False
+			a.x = sx + (tx - sx) * i / 16
+			a.lift = Sin(#PI * i / 16) * 96
+			p_Pose(a, #ROWATTACK, Min(4, Int(i / 3)))
+			If (i = 9) And (crossed = True)
+				a.dir = 1 - a.dir
+				v.dir = 1 - v.dir
+			EndIf
+			p_Frame()
+		EndIf
+	Next
+	a.lift = 0
+	p_Pose(a, #ROWATTACK, 6)
+	If skip = False
+		p_Play(#SNCLASH)
+		p_Burst(#FXSPARK, v.x, v.y - 46, 10, 6, 0.25, 11)
+		p_Burst(#FXPUFF, a.x, a.y - 2, 4, 2, 0, 11)
+	EndIf
+	p_Frames(2)
+	p_Defeat(v)
+EndFunction
+
+; Bishop: a beam from the staff lifts the victim off its feet
+Function p_FinishBishop(a, v)
+	Local s = a.dir * 2 - 1
+	For Local i = 0 To 5
+		p_Pose(a, #ROWATTACK, i)
+		p_Frames(2)
+	Next
+	If skip = False Then p_Play(#SNBEAM)
+	For Local i = 1 To 20
+		If skip = False
+			Local x1 = a.x + s * 32
+			Local y1 = a.y - 66
+			Local reach = Min(1, i / 6)
+			For Local j = 0 To 9
+				Local q = j / 9 * reach
+				p_Particle(#FXBEAMSUN + a.army, x1 + (v.x - x1) * q, y1 + (v.y - 46 - v.lift - y1) * q + Sin((i + j) * 0.9) * 4, 0, 0, 0, 2)
+			Next
+			If i > 6
+				p_Pose(v, #ROWIDLE, 7)
+				v.lift = (i - 6) * 1.6
+				If i % 3 = 0 Then p_Burst(#FXSTAR, v.x, v.y - 46 - v.lift, 2, 4, 0.1, 10)
+			EndIf
+			p_Frame()
+		EndIf
+	Next
+	v.lift = 0
+	p_Pose(a, #ROWATTACK, 8)
+	p_Defeat(v)
+EndFunction
+
+; Rook: up in the air and down with a crash
+Function p_FinishRook(a, v)
+	For Local i = 1 To 14
+		If skip = False
+			a.lift = Sin(#PI * i / 14) * 84
+			p_Pose(a, #ROWATTACK, 3)
+			If i > 11 Then p_Pose(a, #ROWATTACK, 5)
+			p_Frame()
+		EndIf
+	Next
+	a.lift = 0
+	p_Pose(a, #ROWATTACK, 6)
+	If skip = False
+		p_Play(#SNSLAM)
+		shake = 9
+		p_Ring((a.x + v.x) / 2, v.y, 0)
+		p_Ring((a.x + v.x) / 2, v.y, 5)
+		p_Burst(#FXPUFF, (a.x + v.x) / 2, v.y - 4, 9, 4, 0, 13)
+	EndIf
+	For Local i = 1 To 6
+		If skip = False
+			v.lift = Sin(#PI * i / 6) * 26
+			p_Pose(v, #ROWIDLE, 7)
+			p_Frame()
+		EndIf
+	Next
+	v.lift = 0
+	p_Defeat(v)
+EndFunction
+
+; Queen: a storm of lightning or moonlight orbs from all sides
+Function p_FinishQueen(a, v)
+	For Local i = 0 To 5
+		p_Pose(a, #ROWATTACK, i)
+		p_Frames(2)
+	Next
+	Local s = a.dir * 2 - 1
+	Local kind = #FXBOLT + a.army
+	For Local n = 0 To 5
+		If skip = False
+			; each orb flies a curve that ends at the victim in 11 frames
+			Local x1 = a.x + s * 25
+			Local y1 = a.y - 58
+			Local up = -3 - n * 1.5
+			If n % 2 = 1 Then up = 1 + n * 0.5
+			Local fall = 2 * (v.y - 44 - y1 - up * 11) / 121
+			p_Particle(kind, x1, y1, (v.x - x1) / 11, up, fall, 11)
+			If n % 2 = 0 Then p_Play(#SNSTORM)
+			p_Frames(3)
+			If n > 2 Then p_Pose(v, #ROWIDLE, 7)
+			If n > 2 Then p_Burst(#FXSPARK, v.x, v.y - 44, 4, 5, 0.2, 9)
+		EndIf
+	Next
+	p_Frames(8)
+	If skip = False
+		shake = 4
+		p_Burst(kind, v.x, v.y - 44, 8, 6, 0, 10)
+		p_Ring(v.x, v.y, 0)
+	EndIf
+	p_Pose(a, #ROWATTACK, 8)
+	p_Defeat(v)
+EndFunction
+
+; King: a slow wind-up, then the victim leaves by air
+Function p_FinishKing(a, v)
+	For Local i = 0 To 3
+		p_Pose(a, #ROWATTACK, i)
+		p_Frames(4)
+	Next
+	p_Frames(5)
+	p_Pose(a, #ROWATTACK, 4)
+	p_Frame()
+	p_Pose(a, #ROWATTACK, 6)
+	If skip = True Then Return
+	p_Play(#SNWHACK)
+	shake = 6
+	p_Burst(#FXSTAR, v.x, v.y - 40, 7, 6, 0.2, 14)
+	Local s = a.dir * 2 - 1
+	; fly towards the side with more room
+	For Local i = 1 To 20
+		If skip = False
+			v.x = v.x + s * 8
+			v.lift = v.lift + 34
+			p_Pose(v, #ROWIDLE, 7)
+			If i % 2 = 0 Then p_Scatter(v.army, v.x, v.y - v.lift - 40, 2)
+			If v.y - v.lift < -20 Then v.shown = False
+			p_Frame()
+		EndIf
+	Next
+	v.shown = False
+	If skip = False
+		p_Play(#SNSTAR)
+		p_Burst(#FXSTAR, Max(40, Min(700, v.x)), 26, 6, 3, 0.05, 16)
+	EndIf
+	p_Frames(12)
+EndFunction
+
+; Play a capture: "from" walks up to "at" and takes the fighter there.
+; "goal" is the square the winner ends on (it differs en passant).
+Function p_Duel(from, at, goal)
+	Local pa = b[from]
+	Local pv = b[at]
+	message = fighters[pa] .. " " .. deeds[pkind[pa]] .. " " .. fighters[pv] .. "!"
+	p_BeginScene()
+	hidden[from] = True
+	hidden[at] = True
+	Local a = p_AddActor(pcol[pa], pkind[pa], p_FootX(from), p_FootY(from), 1 - pcol[pa])
+	Local v = p_AddActor(pcol[pv], pkind[pv], p_FootX(at), p_FootY(at), 1 - pcol[pv])
+
+	; choose the side with room; the attacker comes from where it stands
+	Local s = -1
+	If a.x > v.x Then s = 1
+	If (a.x = v.x) And (v.x > 380) Then s = 1
+	Local gap = 52
+	If (a.kind = #BISHOP) Or (a.kind = #QUEEN) Then gap = 118
+	If (v.x + s * gap < 50) Or (v.x + s * gap > 710) Then s = -s
+	p_WalkTo(a, v.x + s * gap, v.y + 1)
+	a.dir = 0
+	If s = -1 Then a.dir = 1
+	v.dir = 1 - a.dir
+
+	If prefs.battles = 2
+		; a little fencing first, but not from a distance
+		p_Pose(v, #ROWIDLE, 6)
+		p_Frames(5)
+		If gap = 52
+			Local plan = Rnd(3)
+			If plan > 0 Then p_Parry(v, a)
+			If plan > 1 Then p_Parry(a, v)
+		EndIf
+	EndIf
+
+	If a.kind = #PAWN
+		p_FinishPawn(a, v)
+	ElseIf a.kind = #KNIGHT
+		p_FinishKnight(a, v)
+	ElseIf a.kind = #BISHOP
+		p_FinishBishop(a, v)
+	ElseIf a.kind = #ROOK
+		p_FinishRook(a, v)
+	ElseIf a.kind = #QUEEN
+		p_FinishQueen(a, v)
+	Else
+		p_FinishKing(a, v)
+	EndIf
+	v.shown = False
+
+	If prefs.battles = 2
+		For Local i = 0 To 3
+			p_Pose(a, #ROWIDLE, 8 + i % 2)
+			p_Frames(3)
+		Next
+	EndIf
+	p_WalkTo(a, p_FootX(goal), p_FootY(goal))
+	p_EndScene()
+EndFunction
+
+; Slide a fighter without any duel (also used when duels are off)
+Function p_Stroll(from, goal, at)
+	Local pc = b[from]
+	p_BeginScene()
+	hidden[from] = True
+	Local a = p_AddActor(pcol[pc], pkind[pc], p_FootX(from), p_FootY(from), 1 - pcol[pc])
+	p_WalkTo(a, p_FootX(goal), p_FootY(goal))
+	If at > 0
+		If skip = False Then p_Scatter(pcol[b[at]], p_FootX(at), p_FootY(at) - 40, 7)
+		p_Play(#SNGEARS + pcol[b[at]])
+	EndIf
+	p_EndScene()
+EndFunction
+
+; King and rook move together
+Function p_CastleScene(from, goal, rookfrom, rookgoal)
+	p_BeginScene()
+	hidden[from] = True
+	hidden[rookfrom] = True
+	Local king = p_AddActor(side, #KING, p_FootX(from), p_FootY(from), 1)
+	Local rook = p_AddActor(side, #ROOK, p_FootX(rookfrom), p_FootY(rookfrom), 1)
+	Local x1 = king.x
+	Local x2 = rook.x
+	Local x3 = p_FootX(goal)
+	Local x4 = p_FootX(rookgoal)
+	If x3 < x1 Then king.dir = 0
+	If x4 < x2 Then rook.dir = 0
+	For Local i = 1 To 20
+		king.x = x1 + (x3 - x1) * i / 20
+		rook.x = x2 + (x4 - x2) * i / 20
+		p_Pose(king, #ROWWALK, Int(i / 2) % 8)
+		p_Pose(rook, #ROWWALK, Int(i / 2) % 8)
+		If (i % 6 = 1) And (skip = False) Then p_Play(#SNSTEP)
+		p_Frame()
+	Next
+	p_EndScene()
+EndFunction
+
+Function p_FallOfKing(loser)
+	p_BeginScene()
+	Local sq = kingat[loser]
+	hidden[sq] = True
+	Local a = p_AddActor(loser, #KING, p_FootX(sq), p_FootY(sq), 1 - loser)
+	p_Pose(a, #ROWIDLE, 7)
+	p_Frames(12)
+	For Local i = 0 To 9
+		If (i = 7) And (skip = False)
+			p_Play(#SNSLAM)
+			shake = 6
+			p_Burst(#FXPUFF, a.x, a.y - 4, 8, 4, 0, 13)
+		EndIf
+		p_Pose(a, #ROWFALL, i)
+		p_Frames(3)
+	Next
+	p_Frames(8)
+	p_EndScene()
+EndFunction
+
+; ================================================================ playing the game
+
+; Look at the new position: legal moves, check and the end of the game
+Function p_Refresh()
+	p_ListLegal()
+	selected = 0
+	hintf = 0
+	hintt = 0
+	checked = 0
+	winner = -1
+	ending = ""
+	Local check = p_InCheck(side)
+	If check = True Then checked = kingat[side]
+	If lnum = 0
+		If check = True
+			winner = 1 - side
+			ending = "Checkmate!"
+			message = armynames[winner] .. " wins the battle."
+		Else
+			winner = 2
+			ending = "Stalemate"
+			message = armynames[side] .. " cannot move. It is a draw."
+		EndIf
+	ElseIf p_TooFewPieces() = True
+		winner = 2
+		ending = "Draw"
+		message = "Nobody has enough left to win."
+	ElseIf p_SeenBefore(poskeys[hp], hp) >= 3
+		winner = 2
+		ending = "Draw"
+		message = "The same position came up three times."
+	ElseIf half >= 100
+		winner = 2
+		ending = "Draw"
+		message = "Fifty moves without a capture or pawn move."
+	EndIf
+EndFunction
+
+; Carry out legal move number i with all its scenes
+Function p_DoMove(i)
+	Local f = lf[i]
+	Local t = lt[i]
+	Local pr = lp[i]
+	Local fl = lg[i]
+	Local note = p_Notation(i)
+	Local at = 0
+	If b[t] > 0 Then at = t
+	If fl = #MVPASSANT Then at = t - 10 + side * 20
+	selected = 0
+	hintf = 0
+	hintt = 0
+	checked = 0
+	lastf = 0
+	lastt = 0
+	message = ""
+
+	If (at > 0) And (prefs.battles > 0)
+		p_Duel(f, at, t)
+	ElseIf fl = #MVSHORT
+		p_CastleScene(f, t, t + 1, t - 1)
+	ElseIf fl = #MVLONG
+		p_CastleScene(f, t, t - 2, t + 1)
+	Else
+		p_Stroll(f, t, at)
+	EndIf
+
+	p_Make(f, t, pr, fl)
+	poskeys[hp] = p_PosKey()
+	lastf = f
+	lastt = t
+	p_Play(#SNPLACE)
+	If pr > 0
+		p_Play(#SNSTAR)
+		p_Burst(#FXSTAR, p_FootX(t), p_FootY(t) - 44, 14, 6, 0.12, 20)
+		p_Ring(p_FootX(t), p_FootY(t), 0)
+		message = "Promoted: here comes " .. fighters[b[t]] .. "!"
+	EndIf
+	san[hp - 1] = note
+	p_Refresh()
+	If (winner = 0) Or (winner = 1)
+		san[hp - 1] = note .. "#"
+		Local result = winner
+		winner = -1
+		p_FallOfKing(1 - result)
+		winner = result
+		p_Play(#SNWIN)
+		gstate = #STOVER
+	ElseIf winner = 2
+		p_Play(#SNDRAW)
+		gstate = #STOVER
+	ElseIf checked > 0
+		san[hp - 1] = note .. "+"
+		p_Play(#SNCHECK)
+		message = "Check!"
+	EndIf
+EndFunction
+
+; Prepare the picture that is shown while the search uses the real board
+Function p_BeginThinking()
+	For Local i = 0 To 119
+		stageb[i] = b[i]
+	Next
+	stageside = side
+	stagehp = hp
+	thinking = True
+	p_Render()
+EndFunction
+
+Function p_ComputerMove()
+	Local start = GetTimer(1)
+	p_BeginThinking()
+	Local i = p_Think(prefs.level)
+	thinking = False
+	If i < 0 Then Return
+	; quick replies feel rushed, so wait for half a second in all
+	While (GetTimer(1) - start < 500) And (clicked = False)
+		p_MoveEffects()
+		p_Render()
+		p_NextFrame()
+	Wend
+	If clicked = True Then Return
+	p_DoMove(i)
+EndFunction
+
+Function p_Hint()
+	If p_HumanTurn() = False Then Return
+	p_BeginThinking()
+	Local i = p_Think(2)
+	thinking = False
+	If i < 0 Then Return
+	selected = 0
+	hintf = lf[i]
+	hintt = lt[i]
+	message = "How about " .. p_Notation(i) .. "?"
+EndFunction
+
+Function p_StartGame()
+	p_SetupBoard()
+	poskeys = {}
+	san = {}
+	poskeys[0] = p_PosKey()
+	lastf = 0
+	lastt = 0
+	cursor = 0
+	pcount = 0
+	rcount = 0
+	flipped = False
+	If (prefs.mode = 0) And (prefs.human = 1) Then flipped = True
+	playing = True
+	gstate = #STPLAY
+	message = "The battle begins."
+	p_Refresh()
+EndFunction
+
+; Take back a move; against the computer also its reply
+Function p_Undo()
+	If hp = 0 Then Return
+	; the computer opened, so there is no move of ours to take back
+	If (prefs.mode = 0) And (hp = 1) And (prefs.human = 1) Then Return
+	p_Unmake()
+	If prefs.mode = 0
+		While (side <> prefs.human) And (hp > 0)
+			p_Unmake()
+		Wend
+	EndIf
+	lastf = 0
+	lastt = 0
+	If hp > 0
+		lastf = uf[hp - 1]
+		lastt = ut[hp - 1]
+	EndIf
+	gstate = #STPLAY
+	message = "Taken back."
+	p_Refresh()
+EndFunction
+
+; Move the chosen fighter, asking first when a pawn promotes
+Function p_TryMove(f, t)
+	For Local i = 0 To lnum - 1
+		If (lf[i] = f) And (lt[i] = t)
+			If lp[i] > 0
+				promofrom = f
+				promoto = t
+				gstate = #STPROMO
+			Else
+				p_DoMove(i)
+			EndIf
+			Return
+		EndIf
+	Next
+EndFunction
+
+Function p_ChooseSquare(sq)
+	If (sq = 0) Or (p_HumanTurn() = False) Then Return
+	hintf = 0
+	hintt = 0
+	If p_IsTarget(sq) = True
+		p_TryMove(selected, sq)
+	ElseIf pcol[b[sq]] = side
+		If selected = sq
+			selected = 0
+			message = ""
+		Else
+			selected = sq
+			message = fighters[b[sq]] .. " (" .. kindnames[pkind[b[sq]]] .. ")"
+			p_Play(#SNCLICK)
+		EndIf
+	Else
+		selected = 0
+		message = ""
+	EndIf
+EndFunction
+
+Function p_Press(id)
+	p_Play(#SNCLICK)
+	If id = #BTNEW
+		gstate = #STSETUP
+	ElseIf id = #BTUNDO
+		p_Undo()
+	ElseIf id = #BTHINT
+		p_Hint()
+	ElseIf id = #BTFLIP
+		flipped = 1 - flipped
+	ElseIf id = #BTBATTLE
+		prefs.battles = (prefs.battles + 2) % 3
+	ElseIf id = #BTSOUND
+		prefs.sound = 1 - prefs.sound
+	ElseIf id = #BTHELP
+		gstate = #STHELP
+	ElseIf id = #BTCLOSE
+		gstate = #STPLAY
+		If playing = False Then gstate = #STSETUP
+	ElseIf id = #BTSTART
+		p_StartGame()
+	ElseIf id >= #BTPROMO
+		gstate = #STPLAY
+		For Local i = 0 To lnum - 1
+			If (lf[i] = promofrom) And (lt[i] = promoto) And (lp[i] = id - #BTPROMO)
+				p_DoMove(i)
+				Break
+			EndIf
+		Next
+	ElseIf id >= #BTLEVEL
+		prefs.level = id - #BTLEVEL
+	ElseIf id >= #BTSIDE
+		prefs.human = id - #BTSIDE
+	ElseIf id >= #BTMODE
+		prefs.mode = id - #BTMODE
+	EndIf
+	SavePrefs(prefs)
+EndFunction
+
+Function p_KeyPress(key)
+	If (key = "ENTER") Then key = "RETURN"
+	If gstate = #STSETUP
+		If key = "RETURN" Then p_Press(#BTSTART)
+		If (key = "ESC") And (playing = True) Then p_Press(#BTCLOSE)
+		Return
+	EndIf
+	If gstate = #STPROMO
+		If key = "RETURN" Then p_Press(#BTPROMO + #QUEEN)
+		If key = "ESC"
+			gstate = #STPLAY
+			selected = 0
+		EndIf
+		Return
+	EndIf
+	If gstate <> #STPLAY
+		If (key = "RETURN") Or (key = "ESC") Then p_Press(#BTCLOSE)
+		Return
+	EndIf
+
+	Local dx = 0
+	Local dy = 0
+	If key = "UP"
+		dy = 1
+	ElseIf key = "DOWN"
+		dy = -1
+	ElseIf key = "LEFT"
+		dx = -1
+	ElseIf key = "RIGHT"
+		dx = 1
+	ElseIf key = "RETURN"
+		p_ChooseSquare(cursor)
+	ElseIf key = "ESC"
+		selected = 0
+		cursor = 0
+	ElseIf (key = "n") Or (key = "N")
+		p_Press(#BTNEW)
+	ElseIf (key = "u") Or (key = "U")
+		p_Press(#BTUNDO)
+	ElseIf (key = "h") Or (key = "H")
+		p_Press(#BTHINT)
+	ElseIf (key = "t") Or (key = "T")
+		p_Press(#BTFLIP)
+	ElseIf (key = "d") Or (key = "D")
+		p_Press(#BTBATTLE)
+	ElseIf (key = "s") Or (key = "S")
+		p_Press(#BTSOUND)
+	EndIf
+	If (dx <> 0) Or (dy <> 0)
+		If cursor = 0
+			cursor = kingat[side]
+		Else
+			If flipped = True
+				dx = -dx
+				dy = -dy
+			EndIf
+			If b[cursor + dx + dy * 10] <> #OFFBOARD Then cursor = cursor + dx + dy * 10
+		EndIf
+	EndIf
+EndFunction
+
+; One round of the main loop
+Function p_Step()
+	If clicked = True
+		clicked = False
+		Local id = p_ButtonAt(clickx, clicky)
+		If id > 0
+			p_Press(id)
+		ElseIf gstate = #STPLAY
+			cursor = 0
+			p_ChooseSquare(p_SquareAt(clickx, clicky))
+		ElseIf gstate = #STPROMO
+			gstate = #STPLAY
+			selected = 0
+		EndIf
+	EndIf
+	If keyhit <> ""
+		Local key = keyhit
+		keyhit = ""
+		p_KeyPress(key)
+	EndIf
+	If (gstate = #STPLAY) And (playing = True) And (winner = -1) And (clicked = False)
+		If p_HumanTurn() = False Then p_ComputerMove()
+	EndIf
+	p_MoveEffects()
+	p_Render()
+	p_NextFrame()
+EndFunction
+
+; ================================================================ main program
+
+LoadPrefs(prefs)
+EscapeQuit(False)
+OpenFont(1, #SANS, 14)
+OpenFont(2, #SANS, 16)
+OpenFont(3, #SANS, 22)
+OpenFont(4, #SANS, 28)
+SetFillStyle(#FILLCOLOR)
+
+StartTimer(1)
+p_InitRules()
+For i = 0 To 119
+	hidden[i] = False
+Next
+p_SetupBoard()
+
+BeginDoubleBuffer()
+InstallEventHandler({OnMouseDown = p_OnMouse, OnKeyDown = p_OnKey})
+
+Repeat
+	p_Step()
+Forever
